@@ -1,0 +1,1466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JinGitGraph — Lightweight Git Desktop</title>
+  <link rel="icon" type="image/png" href="/icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0F172A;
+      --card: #1B2336;
+      --muted: #272F42;
+      --border: #334155;
+      --border-strong: #475569;
+      --fg: #F8FAFC;
+      --fg-muted: #94A3B8;
+      --accent: #22C55E;
+      --accent-hover: #16A34A;
+      --on-accent: #052E16;
+      --destructive: #EF4444;
+      --amber: #F59E0B;
+      --blue: #38BDF8;
+      --diff-bg: #0B1120;
+      --term-bg: #090D16;
+      --diff-add-bg: rgba(34, 197, 94, 0.14);
+      --diff-add-fg: #86EFAC;
+      --diff-del-bg: rgba(239, 68, 68, 0.14);
+      --diff-del-fg: #FCA5A5;
+      --diff-hunk-bg: rgba(56, 189, 248, 0.1);
+      --diff-hunk-fg: #7DD3FC;
+    }
+    html[data-theme="lingojin"] {
+      --bg: #F4FAF7;
+      --card: #FFFFFF;
+      --muted: #ECFDF5;
+      --border: #E2E8F0;
+      --border-strong: #CBD5E1;
+      --fg: #0F172A;
+      --fg-muted: #64748B;
+      --accent: #10B981;
+      --accent-hover: #059669;
+      --on-accent: #FFFFFF;
+      --destructive: #EF4444;
+      --amber: #F97316;
+      --blue: #0284C7;
+      --diff-bg: #F8FAFC;
+      --term-bg: #0F172A;
+      --diff-add-bg: rgba(16, 185, 129, 0.14);
+      --diff-add-fg: #065F46;
+      --diff-del-bg: rgba(239, 68, 68, 0.12);
+      --diff-del-fg: #991B1B;
+      --diff-hunk-bg: rgba(2, 132, 199, 0.1);
+      --diff-hunk-fg: #0369A1;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: 'IBM Plex Sans', system-ui, sans-serif;
+      font-size: 13px;
+      overflow: hidden;
+    }
+    code, pre, .mono { font-family: 'JetBrains Mono', monospace; }
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--muted);
+      color: var(--fg);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    button:hover { background: var(--border); border-color: var(--border-strong); }
+    button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+      outline: 2px solid var(--fg);
+      outline-offset: 1px;
+    }
+    button.primary {
+      background: var(--accent);
+      color: var(--on-accent);
+      border-color: var(--accent);
+      font-weight: 700;
+    }
+    button.primary:hover { background: var(--accent-hover); }
+    button.danger {
+      background: rgba(239, 68, 68, 0.14);
+      color: #FCA5A5;
+      border-color: rgba(239, 68, 68, 0.4);
+    }
+    button.danger:hover { background: rgba(239, 68, 68, 0.25); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    /* Top Bar */
+    .topbar {
+      height: 52px;
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      gap: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 14px;
+      letter-spacing: -0.01em;
+    }
+    .brand svg { color: var(--accent); }
+    .repo-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+      max-width: 620px;
+    }
+    select, input[type="text"], textarea {
+      background: var(--bg);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-family: inherit;
+    }
+    select { min-width: 220px; }
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--muted);
+      border: 1px solid var(--border);
+      font-size: 11px;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .pill.ahead { border-color: rgba(34, 197, 94, 0.5); color: #86EFAC; }
+    .pill.behind { border-color: rgba(245, 158, 11, 0.5); color: #FCD34D; }
+
+    /* 3-Column Workspace */
+    .workspace {
+      display: flex;
+      height: calc(100vh - 52px);
+      overflow: hidden;
+    }
+    .panel {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    #left-panel {
+      width: 240px;
+      min-width: 160px;
+      max-width: 480px;
+      flex-shrink: 0;
+    }
+    #center-panel {
+      flex: 1;
+      min-width: 280px;
+    }
+    #right-panel {
+      width: 420px;
+      min-width: 260px;
+      max-width: 720px;
+      flex-shrink: 0;
+    }
+    .col-resizer {
+      width: 4px;
+      cursor: ew-resize;
+      background: var(--border);
+      flex-shrink: 0;
+      transition: background 0.12s ease;
+    }
+    .col-resizer:hover, .col-resizer.active {
+      background: var(--accent);
+    }
+    .panel-header {
+      padding: 10px 14px;
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--fg-muted);
+    }
+    .scroll {
+      flex: 1;
+      overflow-y: auto;
+    }
+
+    /* Branches Sidebar */
+    .branch-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 14px;
+      font-size: 12px;
+      color: var(--fg-muted);
+      cursor: pointer;
+      border-left: 2px solid transparent;
+    }
+    .branch-item:hover { background: var(--muted); color: var(--fg); }
+    .branch-item.active {
+      background: rgba(34, 197, 94, 0.1);
+      color: var(--accent);
+      border-left-color: var(--accent);
+      font-weight: 600;
+    }
+    .section-label {
+      padding: 10px 14px 4px;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #64748B;
+    }
+
+    /* Git Graph Rows */
+    .graph-toolbar {
+      padding: 8px 14px;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .graph-toolbar input { flex: 1; }
+    .commit-row {
+      display: flex;
+      align-items: center;
+      height: 34px;
+      padding-right: 14px;
+      border-bottom: 1px solid rgba(51, 65, 85, 0.45);
+      cursor: pointer;
+      transition: background 0.1s ease;
+    }
+    .commit-row:hover { background: var(--card); }
+    .commit-row.selected { background: rgba(56, 189, 248, 0.12); }
+    .graph-svg-cell {
+      flex-shrink: 0;
+      height: 34px;
+    }
+    .commit-main {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .ref-badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: rgba(34, 197, 94, 0.16);
+      color: #4ADE80;
+      border: 1px solid rgba(34, 197, 94, 0.4);
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .ref-badge.remote {
+      background: rgba(56, 189, 248, 0.14);
+      color: #7DD3FC;
+      border-color: rgba(56, 189, 248, 0.35);
+    }
+    html[data-theme="lingojin"] .ref-badge {
+      background: #ECFDF5;
+      color: #047857;
+      border-color: #6EE7B7;
+    }
+    html[data-theme="lingojin"] .ref-badge.remote {
+      background: #E0F2FE;
+      color: #0369A1;
+      border-color: #7DD3FC;
+    }
+    .commit-subject {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: var(--fg);
+      font-weight: 500;
+    }
+    .commit-meta {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 11px;
+      color: var(--fg-muted);
+      flex-shrink: 0;
+      margin-left: 10px;
+    }
+
+    /* Right Inspector */
+    .changes-box {
+      border-bottom: 1px solid var(--border);
+      max-height: 46%;
+      display: flex;
+      flex-direction: column;
+    }
+    .file-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 14px;
+      font-size: 12px;
+      cursor: pointer;
+      gap: 8px;
+    }
+    .file-row:hover { background: var(--muted); }
+    .file-row.selected { background: rgba(56, 189, 248, 0.14); }
+    .file-name {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+    }
+    .status-badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      width: 18px;
+      text-align: center;
+      border-radius: 3px;
+      padding: 1px 0;
+    }
+    .st-M { color: #FBBF24; background: rgba(251, 191, 36, 0.15); }
+    .st-A, .st-U { color: #4ADE80; background: rgba(34, 197, 94, 0.15); }
+    .st-D { color: #F87171; background: rgba(239, 68, 68, 0.15); }
+
+    .commit-form {
+      padding: 10px 14px;
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .commit-form textarea {
+      width: 100%;
+      resize: vertical;
+      min-height: 58px;
+    }
+
+    /* Diff Viewer */
+    .diff-box {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: var(--diff-bg);
+    }
+    .diff-pre {
+      flex: 1;
+      overflow: auto;
+      padding: 10px 0;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.5px;
+      line-height: 1.5;
+    }
+    .diff-line {
+      padding: 0 14px;
+      white-space: pre;
+    }
+    .diff-add { background: var(--diff-add-bg); color: var(--diff-add-fg); }
+    .diff-del { background: var(--diff-del-bg); color: var(--diff-del-fg); }
+    .diff-hunk { background: var(--diff-hunk-bg); color: var(--diff-hunk-fg); font-weight: 600; }
+
+    /* Terminal Drawer */
+    .terminal-drawer {
+      display: none;
+      flex-direction: column;
+      height: 220px;
+      min-height: 110px;
+      max-height: 75vh;
+      border-top: 1px solid var(--border-strong);
+      background: var(--term-bg);
+    }
+    .term-resizer {
+      height: 5px;
+      cursor: ns-resize;
+      background: transparent;
+      flex-shrink: 0;
+    }
+    .term-resizer:hover, .term-resizer.active {
+      background: var(--accent);
+    }
+    .terminal-drawer.open { display: flex; }
+    .terminal-out {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px 12px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.5px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .terminal-input-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-top: 1px solid var(--border);
+      background: var(--card);
+    }
+    .terminal-input-row input {
+      flex: 1;
+      font-family: 'JetBrains Mono', monospace;
+      border: none;
+      background: transparent;
+      padding: 4px 0;
+    }
+    .terminal-input-row input:focus-visible { outline: none; }
+
+    /* Modal & Toast */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 440px;
+      background: var(--card);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.45);
+    }
+    .modal h3 { font-size: 15px; font-weight: 700; }
+    .modal p { font-size: 12.5px; color: var(--fg-muted); line-height: 1.5; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+    .toast {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--card);
+      border: 1px solid var(--border-strong);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 12px;
+      display: none;
+      z-index: 60;
+    }
+    .toast.show { display: block; }
+    .toast.err { border-color: var(--destructive); color: #FCA5A5; }
+    .toast.ok { border-color: var(--accent); color: #86EFAC; }
+
+    /* Splash Intro */
+    #splash-intro {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      background: radial-gradient(circle at 50% 42%, rgba(16, 185, 129, 0.22), transparent 55%), #0F172A;
+      color: #F8FAFC;
+      transition: opacity 0.45s ease, transform 0.45s ease;
+    }
+    #splash-intro.hide {
+      opacity: 0;
+      transform: scale(1.03);
+      pointer-events: none;
+    }
+    .splash-stage {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .splash-badge {
+      position: relative;
+      width: 200px;
+      height: 200px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      filter: drop-shadow(0 22px 44px rgba(16, 185, 129, 0.38));
+      animation: splashPop 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .splash-logo {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    .splash-mascot {
+      position: relative;
+      z-index: 2;
+      width: 164px;
+      height: 164px;
+      object-fit: contain;
+      filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.48));
+    }
+    .splash-branch-draw {
+      stroke-dasharray: 420;
+      stroke-dashoffset: 420;
+      animation: drawBranch 0.85s 0.15s ease-out forwards;
+    }
+    .splash-copy {
+      max-width: 0;
+      margin-left: 0;
+      opacity: 0;
+      overflow: hidden;
+      white-space: nowrap;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 6px;
+      transform: translateX(-22px);
+      transition:
+        max-width 0.7s cubic-bezier(0.16, 1, 0.3, 1),
+        margin-left 0.7s cubic-bezier(0.16, 1, 0.3, 1),
+        opacity 0.5s 0.12s ease-out,
+        transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    #splash-intro.reveal .splash-copy {
+      max-width: 340px;
+      margin-left: 28px;
+      opacity: 1;
+      transform: translateX(0);
+    }
+    .splash-title {
+      font-size: 42px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.05;
+    }
+    .splash-title span {
+      background: linear-gradient(135deg, #10B981, #38BDF8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .splash-sub {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      letter-spacing: 0.18em;
+      color: #34D399;
+    }
+    @keyframes splashPop {
+      0% { opacity: 0; transform: scale(0.72) translateY(18px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    @keyframes drawBranch {
+      to { stroke-dashoffset: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div id="splash-intro">
+    <div class="splash-stage">
+      <div class="splash-badge">
+        <svg class="splash-logo" viewBox="0 0 256 256">
+          <defs>
+            <linearGradient id="spBg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#0F172A"/>
+              <stop offset="100%" stop-color="#1E293B"/>
+            </linearGradient>
+            <linearGradient id="spBranch" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#10B981"/>
+              <stop offset="100%" stop-color="#38BDF8"/>
+            </linearGradient>
+          </defs>
+          <rect width="256" height="256" rx="56" fill="url(#spBg)"/>
+          <rect x="8" y="8" width="240" height="240" rx="48" fill="none" stroke="#334155" stroke-width="3"/>
+          <path class="splash-branch-draw" d="M46 44 V212" stroke="#10B981" stroke-width="10" stroke-linecap="round"/>
+          <path class="splash-branch-draw" d="M46 86 C46 64, 210 64, 210 108 V156 C210 184, 46 172, 46 212" fill="none" stroke="url(#spBranch)" stroke-width="9" stroke-linecap="round"/>
+          <circle cx="46" cy="44" r="11" fill="#10B981" stroke="#0F172A" stroke-width="4"/>
+          <circle cx="210" cy="108" r="11" fill="#38BDF8" stroke="#0F172A" stroke-width="4"/>
+          <circle cx="46" cy="212" r="11" fill="#10B981" stroke="#0F172A" stroke-width="4"/>
+        </svg>
+        <img class="splash-mascot" src="/jin-mascot.png" alt="LingoJin Mascot" />
+      </div>
+      <div class="splash-copy">
+        <div class="splash-title">Jin<span>GitGraph</span></div>
+        <div class="splash-sub">LIGHTWEIGHT RUST GIT DESKTOP</div>
+      </div>
+    </div>
+  </div>
+
+  <header class="topbar">
+    <div class="brand">
+      <img src="/jin-mascot.png" alt="Jin" width="26" height="26" style="border-radius:6px;object-fit:contain;" />
+      <span>JinGitGraph</span>
+    </div>
+
+    <div class="repo-bar">
+      <select id="repo-select" aria-label="Select Repository"></select>
+      <button id="btn-add-repo" title="Add local git repository">+ Add Repo</button>
+      <button id="btn-refresh" title="Refresh repository">Refresh</button>
+      <span id="branch-pill" class="pill">-</span>
+      <span id="sync-pill" class="pill" style="display:none;"></span>
+    </div>
+
+    <div class="actions">
+      <button id="btn-theme" title="Switch Theme (Dark / LingoJin)">Theme: LingoJin</button>
+      <button id="btn-terminal-toggle">Terminal</button>
+      <button id="btn-fetch">Fetch</button>
+      <button id="btn-pull">Pull</button>
+      <button id="btn-push-open" class="primary">Push Manual</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- Left: Branches -->
+    <aside class="panel" id="left-panel">
+      <div class="panel-header">
+        <span>Branches (<span id="branch-count">0</span>)</span>
+        <button id="btn-new-branch" style="padding:2px 8px;font-size:11px;" title="Create new branch">+ Branch</button>
+      </div>
+      <div class="graph-toolbar">
+        <input id="branch-search" type="text" placeholder="Search branch to switch..." />
+      </div>
+      <div class="scroll" id="branches-list"></div>
+    </aside>
+
+    <div class="col-resizer" id="left-resizer" title="Drag left/right to resize Branches"></div>
+
+    <!-- Center: Git Graph -->
+    <section class="panel" id="center-panel">
+      <div class="panel-header">
+        <span>Git Graph History</span>
+        <span id="commit-count">0 commits</span>
+      </div>
+      <div class="graph-toolbar">
+        <input id="search-input" type="text" placeholder="Filter commit message, hash, or author..." />
+      </div>
+      <div class="scroll" id="graph-list"></div>
+      <div class="terminal-drawer" id="terminal-drawer">
+        <div class="term-resizer" id="term-resizer" title="Drag up/down to resize terminal"></div>
+        <div class="panel-header">
+          <span>Git Terminal</span>
+          <div style="display:flex;gap:6px;">
+            <button id="btn-term-clear" style="padding:1px 7px;font-size:10px;">Clear</button>
+            <button id="btn-term-close" style="padding:1px 7px;font-size:10px;">Close</button>
+          </div>
+        </div>
+        <div class="terminal-out" id="terminal-out"></div>
+        <div class="terminal-input-row">
+          <span class="mono" style="color:var(--accent);font-weight:700;">$</span>
+          <input id="terminal-input" type="text" placeholder="git status, git stash, git merge ..." />
+        </div>
+      </div>
+    </section>
+
+    <div class="col-resizer" id="right-resizer" title="Drag left/right to resize Changes &amp; Diff"></div>
+
+    <!-- Right: Working Changes & Diff -->
+    <aside class="panel" id="right-panel">
+      <div class="changes-box">
+        <div class="panel-header">
+          <span>Working Changes</span>
+          <button id="btn-stage-all" style="padding:2px 8px;font-size:11px;">Stage All</button>
+        </div>
+        <div class="scroll" id="changes-list"></div>
+      </div>
+
+      <div class="commit-form">
+        <textarea id="commit-msg" placeholder="Commit message (required)..."></textarea>
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span id="staged-summary" style="font-size:11px;color:var(--fg-muted);">0 staged</span>
+          <button id="btn-commit" class="primary">Commit Staged</button>
+        </div>
+      </div>
+
+      <div class="diff-box">
+        <div class="panel-header">
+          <span id="diff-title">Diff Viewer</span>
+        </div>
+        <div class="diff-pre" id="diff-view">
+          <div style="padding:16px;color:var(--fg-muted);">Select a changed file or commit to inspect diff.</div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Add Repo Modal -->
+  <div class="modal-backdrop" id="modal-repo">
+    <div class="modal">
+      <h3>Add Local Git Repository</h3>
+      <p>Enter the absolute path to a folder containing a <code>.git</code> directory.</p>
+      <input id="input-repo-path" type="text" placeholder="/home/mylian/pribadi/my-project" />
+      <input id="input-repo-name" type="text" placeholder="Display name (optional)" />
+      <div class="modal-actions">
+        <button id="btn-repo-cancel">Cancel</button>
+        <button id="btn-repo-save" class="primary">Add Repository</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- New Branch Modal -->
+  <div class="modal-backdrop" id="modal-branch">
+    <div class="modal">
+      <h3>Create New Branch</h3>
+      <p>Creates and checks out a new branch from the current HEAD.</p>
+      <input id="input-branch-name" type="text" placeholder="feature/my-new-branch" />
+      <div class="modal-actions">
+        <button id="btn-branch-cancel">Cancel</button>
+        <button id="btn-branch-save" class="primary">Create Branch</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Git Credentials Modal -->
+  <div class="modal-backdrop" id="modal-creds">
+    <div class="modal">
+      <h3>Git Authentication</h3>
+      <p>Enter your Git username and Personal Access Token (PAT). Saved once via <code>git credential store</code> for future Fetch/Pull/Push.</p>
+      <input id="input-cred-user" type="text" placeholder="Username (e.g. mylian)" />
+      <input id="input-cred-token" type="password" placeholder="Personal Access Token (ghp_...)" />
+      <div class="modal-actions">
+        <button id="btn-cred-cancel">Cancel</button>
+        <button id="btn-cred-save" class="primary">Save &amp; Retry</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Switch Branch Confirmation Modal -->
+  <div class="modal-backdrop" id="modal-switch">
+    <div class="modal">
+      <h3>Switch Branch</h3>
+      <p id="switch-summary">Switch to branch?</p>
+      <div class="modal-actions">
+        <button id="btn-switch-cancel">Cancel</button>
+        <button id="btn-switch-confirm" class="primary">Switch Branch</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Manual Push Confirmation Modal -->
+  <div class="modal-backdrop" id="modal-push">
+    <div class="modal">
+      <h3>Confirm Manual Push</h3>
+      <p id="push-summary">Push local commits to origin?</p>
+      <div class="modal-actions">
+        <button id="btn-push-cancel">Cancel</button>
+        <button id="btn-push-confirm" class="primary">Push to Origin</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const LANE_COLORS = ['#22C55E', '#38BDF8', '#F59E0B', '#A855F7', '#F43F5E', '#14B8A6'];
+    const ROW_H = 34;
+    const LANE_W = 16;
+
+    let repos = [];
+    let currentRepo = localStorage.getItem('rgg_repo') || '';
+    let overviewData = null;
+    let selectedHash = null;
+    let selectedFile = null;
+
+    const repoSelect = document.getElementById('repo-select');
+    const branchPill = document.getElementById('branch-pill');
+    const syncPill = document.getElementById('sync-pill');
+    const branchesList = document.getElementById('branches-list');
+    const branchSearch = document.getElementById('branch-search');
+    const graphList = document.getElementById('graph-list');
+    const changesList = document.getElementById('changes-list');
+    const diffView = document.getElementById('diff-view');
+    const diffTitle = document.getElementById('diff-title');
+    const searchInput = document.getElementById('search-input');
+    const commitMsg = document.getElementById('commit-msg');
+    const stagedSummary = document.getElementById('staged-summary');
+
+    function showToast(msg, isErr = false) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.className = `toast show ${isErr ? 'err' : 'ok'}`;
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => t.classList.remove('show'), 3500);
+    }
+
+    async function api(url, opts = {}) {
+      const res = await fetch(url, {
+        headers: { 'Content-Type': 'application/json' },
+        ...opts,
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Request failed');
+      return data;
+    }
+
+    function renderDiff(text, title) {
+      diffTitle.textContent = title || 'Diff Viewer';
+      if (!text || !text.trim()) {
+        diffView.innerHTML = '<div style="padding:16px;color:var(--fg-muted);">No changes in diff.</div>';
+        return;
+      }
+      const frag = document.createDocumentFragment();
+      for (const line of text.split('\n')) {
+        const div = document.createElement('div');
+        div.className = 'diff-line';
+        if (line.startsWith('+') && !line.startsWith('+++')) div.classList.add('diff-add');
+        else if (line.startsWith('-') && !line.startsWith('---')) div.classList.add('diff-del');
+        else if (line.startsWith('@@')) div.classList.add('diff-hunk');
+        div.textContent = line || ' ';
+        frag.appendChild(div);
+      }
+      diffView.innerHTML = '';
+      diffView.appendChild(frag);
+    }
+
+    function renderBranches(branches) {
+      document.getElementById('branch-count').textContent = branches.length;
+      const q = branchSearch.value.trim().toLowerCase();
+
+      const current = branches.filter(b => b.is_current);
+      const matched = q
+        ? branches.filter(b => !b.is_current && b.name.toLowerCase().includes(q)).slice(0, 60)
+        : [];
+
+      let html = '<div class="section-label">Current Branch</div>';
+      for (const b of current) {
+        html += `<div class="branch-item active" data-branch="${escapeHtml(b.name)}">
+          <span class="mono" style="word-break:break-all;">${escapeHtml(b.name)}</span>
+          <span style="font-size:10px;">HEAD</span>
+        </div>`;
+      }
+
+      if (!q) {
+        html += `<div style="padding:12px 14px;color:var(--fg-muted);font-size:11px;line-height:1.45;">
+          ${branches.length - current.length} other branches hidden.<br/>Type above to search &amp; switch.
+        </div>`;
+      } else {
+        html += `<div class="section-label">Search Results (${matched.length})</div>`;
+        if (!matched.length) {
+          html += `<div style="padding:10px 14px;color:var(--fg-muted);font-size:11px;">No branch matches "${escapeHtml(q)}".</div>`;
+        }
+        for (const b of matched) {
+          html += `<div class="branch-item" data-branch="${escapeHtml(b.name)}" title="Click to switch to ${escapeHtml(b.name)}">
+            <span class="mono" style="word-break:break-all;">${escapeHtml(b.name)}</span>
+            <span style="font-size:10px;color:var(--accent);">Switch</span>
+          </div>`;
+        }
+      }
+
+      branchesList.innerHTML = html;
+      branchesList.querySelectorAll('.branch-item').forEach(el => {
+        el.addEventListener('contextmenu', async (e) => {
+          e.preventDefault();
+          const branch = el.dataset.branch;
+          try {
+            await navigator.clipboard.writeText(branch);
+            showToast(`Copied: ${branch}`);
+          } catch { showToast('Copy failed', true); }
+        });
+      });
+
+      branchesList.querySelectorAll('.branch-item:not(.active)').forEach(el => {
+        el.addEventListener('click', async () => {
+          const branch = el.dataset.branch;
+          try {
+            await api('/api/checkout', { method: 'POST', body: JSON.stringify({ repo: currentRepo, branch }) });
+            branchSearch.value = '';
+            showToast(`Switched to ${branch}`);
+            loadOverview();
+          } catch (e) { showToast(e.message, true); }
+        });
+      });
+    }
+
+    function renderGraph(commits) {
+      const q = searchInput.value.trim().toLowerCase();
+      const filtered = q
+        ? commits.filter(c =>
+            c.subject.toLowerCase().includes(q) ||
+            c.short_hash.toLowerCase().includes(q) ||
+            c.author.toLowerCase().includes(q)
+          )
+        : commits;
+
+      document.getElementById('commit-count').textContent = `${filtered.length} commits`;
+      const maxLane = Math.max(1, ...filtered.map(c => Math.max(c.lane, ...c.parent_lanes.map(p => p[1]))));
+      const svgW = (maxLane + 2) * LANE_W;
+
+      const frag = document.createDocumentFragment();
+      filtered.forEach((c) => {
+        const row = document.createElement('div');
+        row.className = `commit-row ${selectedHash === c.hash ? 'selected' : ''}`;
+
+        const cx = (c.lane + 1) * LANE_W;
+        const cy = ROW_H / 2;
+        const color = LANE_COLORS[c.lane % LANE_COLORS.length];
+
+        let paths = '';
+        if (c.parents.length > 0) {
+          paths += `<line x1="${cx}" y1="${cy}" x2="${cx}" y2="${ROW_H}" stroke="${color}" stroke-width="2" />`;
+        }
+        c.parent_lanes.forEach(([_, pLane]) => {
+          const px = (pLane + 1) * LANE_W;
+          const pColor = LANE_COLORS[pLane % LANE_COLORS.length];
+          if (pLane !== c.lane) {
+            paths += `<path d="M ${cx} ${cy} C ${cx} ${ROW_H}, ${px} ${cy}, ${px} ${ROW_H}" fill="none" stroke="${pColor}" stroke-width="2" />`;
+          }
+        });
+        if (c.lane >= 0) {
+          paths += `<line x1="${cx}" y1="0" x2="${cx}" y2="${cy}" stroke="${color}" stroke-width="2" opacity="0.65" />`;
+        }
+
+        const refsHtml = c.refs.map(r => {
+          const isRem = r.includes('origin/');
+          const isTag = r.startsWith('tag: ');
+          const cleanRef = r.replace(/^HEAD -> /, '');
+          const attr = isTag ? '' : `data-ref="${escapeHtml(cleanRef)}" title="Double-click to switch to ${escapeHtml(cleanRef)}"`;
+          return `<span class="ref-badge ${isRem ? 'remote' : ''}" ${attr}>${escapeHtml(r)}</span>`;
+        }).join('');
+
+        row.innerHTML = `
+          <svg class="graph-svg-cell" width="${svgW}" height="${ROW_H}" viewBox="0 0 ${svgW} ${ROW_H}">
+            ${paths}
+            <circle cx="${cx}" cy="${cy}" r="4.5" fill="${color}" stroke="#0F172A" stroke-width="1.5" />
+          </svg>
+          <div class="commit-main">
+            ${refsHtml}
+            <span class="commit-subject">${escapeHtml(c.subject)}</span>
+          </div>
+          <div class="commit-meta">
+            <span>${escapeHtml(c.author)}</span>
+            <span class="mono">${c.short_hash}</span>
+            <span>${c.date}</span>
+          </div>
+        `;
+
+        row.querySelectorAll('.ref-badge[data-ref]').forEach(badge => {
+          badge.addEventListener('dblclick', (e) => {
+            e.stopPropagation();
+            openSwitchModal(badge.dataset.ref);
+          });
+          badge.addEventListener('contextmenu', async (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const branch = badge.dataset.ref;
+            try {
+              await navigator.clipboard.writeText(branch);
+              showToast(`Copied: ${branch}`);
+            } catch { showToast('Copy failed', true); }
+          });
+        });
+
+        row.addEventListener('click', async () => {
+          selectedHash = c.hash;
+          selectedFile = null;
+          renderGraph(overviewData.graph);
+          try {
+            const detail = await api(`/api/commit-detail?repo=${encodeURIComponent(currentRepo)}&hash=${c.hash}`);
+            renderDiff(detail.diff, `Commit ${c.short_hash} — ${detail.subject}`);
+          } catch (e) { showToast(e.message, true); }
+        });
+
+        frag.appendChild(row);
+      });
+
+      graphList.innerHTML = '';
+      graphList.appendChild(frag);
+    }
+
+    function renderStatus(status) {
+      branchPill.textContent = status.current_branch;
+      if (status.ahead > 0 || status.behind > 0) {
+        syncPill.style.display = 'inline-flex';
+        syncPill.className = `pill ${status.ahead > 0 ? 'ahead' : 'behind'}`;
+        syncPill.textContent = `↑${status.ahead} ↓${status.behind}`;
+      } else {
+        syncPill.style.display = 'none';
+      }
+
+      stagedSummary.textContent = `${status.staged.length} staged · ${status.unstaged.length} unstaged`;
+
+      let html = '';
+      if (status.staged.length) {
+        html += '<div class="section-label">Staged Changes</div>';
+        for (const f of status.staged) {
+          html += fileRowHtml(f, true);
+        }
+      }
+      if (status.unstaged.length) {
+        html += '<div class="section-label">Unstaged Changes</div>';
+        for (const f of status.unstaged) {
+          html += fileRowHtml(f, false);
+        }
+      }
+      if (!status.staged.length && !status.unstaged.length) {
+        html = '<div style="padding:16px;color:var(--fg-muted);font-size:12px;">Working tree clean.</div>';
+      }
+      changesList.innerHTML = html;
+
+      changesList.querySelectorAll('.file-row').forEach(row => {
+        row.addEventListener('click', async (e) => {
+          if (e.target.closest('button')) return;
+          const file = row.dataset.file;
+          const staged = row.dataset.staged === 'true';
+          selectedFile = `${staged}:${file}`;
+          selectedHash = null;
+          try {
+            const data = await api(`/api/diff?repo=${encodeURIComponent(currentRepo)}&file=${encodeURIComponent(file)}&staged=${staged}`);
+            renderDiff(data.diff, `${staged ? 'Staged' : 'Unstaged'}: ${file}`);
+          } catch (err) { showToast(err.message, true); }
+        });
+      });
+
+      changesList.querySelectorAll('.btn-toggle-stage').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const file = btn.dataset.file;
+          const staged = btn.dataset.staged === 'true';
+          try {
+            await api(staged ? '/api/unstage' : '/api/stage', {
+              method: 'POST',
+              body: JSON.stringify({ repo: currentRepo, file }),
+            });
+            loadOverview();
+          } catch (err) { showToast(err.message, true); }
+        });
+      });
+    }
+
+    function fileRowHtml(f, staged) {
+      const sel = selectedFile === `${staged}:${f.path}` ? 'selected' : '';
+      return `<div class="file-row ${sel}" data-file="${escapeHtml(f.path)}" data-staged="${staged}">
+        <span class="status-badge st-${f.status}">${f.status}</span>
+        <span class="file-name" title="${escapeHtml(f.path)}">${escapeHtml(f.path)}</span>
+        <button class="btn-toggle-stage" data-file="${escapeHtml(f.path)}" data-staged="${staged}" style="padding:1px 7px;font-size:11px;">
+          ${staged ? '−' : '+'}
+        </button>
+      </div>`;
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    async function loadRepos() {
+      repos = await api('/api/repos');
+      repoSelect.innerHTML = repos.map(r => `<option value="${escapeHtml(r.path)}">${escapeHtml(r.name)} (${escapeHtml(r.path)})</option>`).join('');
+      if (!repos.length) return;
+      if (!repos.some(r => r.path === currentRepo)) currentRepo = repos[0].path;
+      repoSelect.value = currentRepo;
+      localStorage.setItem('rgg_repo', currentRepo);
+      await loadOverview();
+    }
+
+    async function loadOverview() {
+      if (!currentRepo) return;
+      try {
+        overviewData = await api(`/api/overview?repo=${encodeURIComponent(currentRepo)}`);
+        renderBranches(overviewData.branches);
+        renderGraph(overviewData.graph);
+        renderStatus(overviewData.status);
+      } catch (e) {
+        showToast(e.message, true);
+      }
+    }
+
+    repoSelect.addEventListener('change', () => {
+      currentRepo = repoSelect.value;
+      localStorage.setItem('rgg_repo', currentRepo);
+      selectedHash = null;
+      selectedFile = null;
+      renderDiff('', 'Diff Viewer');
+      loadOverview();
+    });
+
+    searchInput.addEventListener('input', () => {
+      if (overviewData) renderGraph(overviewData.graph);
+    });
+
+    branchSearch.addEventListener('input', () => {
+      if (overviewData) renderBranches(overviewData.branches);
+    });
+
+    document.getElementById('btn-refresh').addEventListener('click', loadOverview);
+
+    document.getElementById('btn-stage-all').addEventListener('click', async () => {
+      try {
+        await api('/api/stage-all', { method: 'POST', body: JSON.stringify({ repo: currentRepo }) });
+        loadOverview();
+      } catch (e) { showToast(e.message, true); }
+    });
+
+    document.getElementById('btn-commit').addEventListener('click', async () => {
+      try {
+        await api('/api/commit', { method: 'POST', body: JSON.stringify({ repo: currentRepo, message: commitMsg.value }) });
+        commitMsg.value = '';
+        showToast('Committed staged changes');
+        loadOverview();
+      } catch (e) { showToast(e.message, true); }
+    });
+
+    let pendingRetryFn = null;
+    const modalCreds = document.getElementById('modal-creds');
+
+    function isAuthError(msg) {
+      return /could not read Username|terminal prompts disabled|Authentication failed/i.test(msg);
+    }
+
+    function openCredsModal(retryFn) {
+      pendingRetryFn = retryFn;
+      document.getElementById('input-cred-token').value = '';
+      modalCreds.classList.add('open');
+      document.getElementById('input-cred-user').focus();
+    }
+
+    document.getElementById('btn-cred-cancel').addEventListener('click', () => {
+      pendingRetryFn = null;
+      modalCreds.classList.remove('open');
+    });
+
+    document.getElementById('btn-cred-save').addEventListener('click', async () => {
+      const username = document.getElementById('input-cred-user').value;
+      const token = document.getElementById('input-cred-token').value;
+      try {
+        await api('/api/credentials', {
+          method: 'POST',
+          body: JSON.stringify({ repo: currentRepo, username, token }),
+        });
+        modalCreds.classList.remove('open');
+        showToast('Credentials saved');
+        if (pendingRetryFn) {
+          const fn = pendingRetryFn;
+          pendingRetryFn = null;
+          fn();
+        }
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
+    async function runGitToTerminal(cmdLabel, endpoint, btn, busyText, idleText, fallbackMsg, retryFn) {
+      termDrawer.classList.add('open');
+      appendTermLine(`$ ${cmdLabel}`, '#22C55E');
+      btn.disabled = true;
+      btn.textContent = busyText;
+      try {
+        const res = await api(endpoint, { method: 'POST', body: JSON.stringify({ repo: currentRepo }) });
+        appendTermLine(res.output || fallbackMsg, '#E2E8F0');
+        showToast(res.output || fallbackMsg);
+        await loadOverview();
+      } catch (err) {
+        appendTermLine(err.message, '#EF4444');
+        if (isAuthError(err.message)) openCredsModal(retryFn);
+        else showToast(err.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = idleText;
+      }
+    }
+
+    function doFetch() {
+      return runGitToTerminal(
+        'git fetch --all --prune',
+        '/api/fetch',
+        document.getElementById('btn-fetch'),
+        'Fetching...',
+        'Fetch',
+        'Fetch complete (already up to date)',
+        doFetch
+      );
+    }
+
+    function doPull() {
+      return runGitToTerminal(
+        'git pull',
+        '/api/pull',
+        document.getElementById('btn-pull'),
+        'Pulling...',
+        'Pull',
+        'Already up to date',
+        doPull
+      );
+    }
+
+    document.getElementById('btn-fetch').addEventListener('click', doFetch);
+    document.getElementById('btn-pull').addEventListener('click', doPull);
+
+    // New Branch Modal
+    const modalBranch = document.getElementById('modal-branch');
+    document.getElementById('btn-new-branch').addEventListener('click', () => {
+      document.getElementById('input-branch-name').value = '';
+      modalBranch.classList.add('open');
+      document.getElementById('input-branch-name').focus();
+    });
+    document.getElementById('btn-branch-cancel').addEventListener('click', () => modalBranch.classList.remove('open'));
+    document.getElementById('btn-branch-save').addEventListener('click', async () => {
+      const branch = document.getElementById('input-branch-name').value;
+      try {
+        await api('/api/branch', { method: 'POST', body: JSON.stringify({ repo: currentRepo, branch }) });
+        modalBranch.classList.remove('open');
+        showToast(`Created & switched to ${branch.trim()}`);
+        await loadOverview();
+      } catch (err) { showToast(err.message, true); }
+    });
+
+    // Add Repo Modal
+    const modalRepo = document.getElementById('modal-repo');
+    document.getElementById('btn-add-repo').addEventListener('click', () => modalRepo.classList.add('open'));
+    document.getElementById('btn-repo-cancel').addEventListener('click', () => modalRepo.classList.remove('open'));
+    document.getElementById('btn-repo-save').addEventListener('click', async () => {
+      try {
+        const path = document.getElementById('input-repo-path').value;
+        const name = document.getElementById('input-repo-name').value;
+        await api('/api/repos', { method: 'POST', body: JSON.stringify({ path, name }) });
+        currentRepo = path.trim();
+        localStorage.setItem('rgg_repo', currentRepo);
+        modalRepo.classList.remove('open');
+        await loadRepos();
+        showToast('Repository added');
+      } catch (e) { showToast(e.message, true); }
+    });
+
+    // Switch Branch Modal (double-click badge in Git Graph)
+    const modalSwitch = document.getElementById('modal-switch');
+    let pendingSwitchBranch = null;
+
+    function openSwitchModal(branch) {
+      pendingSwitchBranch = branch;
+      document.getElementById('switch-summary').textContent = `Switch to branch "${branch}"?`;
+      modalSwitch.classList.add('open');
+    }
+
+    document.getElementById('btn-switch-cancel').addEventListener('click', () => {
+      pendingSwitchBranch = null;
+      modalSwitch.classList.remove('open');
+    });
+
+    document.getElementById('btn-switch-confirm').addEventListener('click', async () => {
+      if (!pendingSwitchBranch) return;
+      const target = pendingSwitchBranch;
+      try {
+        await api('/api/checkout', { method: 'POST', body: JSON.stringify({ repo: currentRepo, branch: target }) });
+        modalSwitch.classList.remove('open');
+        pendingSwitchBranch = null;
+        showToast(`Switched to ${target}`);
+        loadOverview();
+      } catch (e) { showToast(e.message, true); }
+    });
+
+    // Manual Push Confirmation Modal
+    const modalPush = document.getElementById('modal-push');
+    document.getElementById('btn-push-open').addEventListener('click', () => {
+      if (!overviewData) return;
+      const st = overviewData.status;
+      document.getElementById('push-summary').textContent =
+        `Push branch "${st.current_branch}" (${st.ahead} commit ahead) to origin?`;
+      modalPush.classList.add('open');
+    });
+    document.getElementById('btn-push-cancel').addEventListener('click', () => modalPush.classList.remove('open'));
+    async function doPush() {
+      const btn = document.getElementById('btn-push-confirm');
+      btn.disabled = true;
+      termDrawer.classList.add('open');
+      appendTermLine('$ git push -u origin HEAD', '#22C55E');
+      try {
+        const res = await api('/api/push', { method: 'POST', body: JSON.stringify({ repo: currentRepo }) });
+        modalPush.classList.remove('open');
+        appendTermLine(res.output || 'Pushed to origin successfully!', '#E2E8F0');
+        showToast('Pushed to origin successfully!');
+        loadOverview();
+      } catch (e) {
+        modalPush.classList.remove('open');
+        appendTermLine(e.message, '#EF4444');
+        if (isAuthError(e.message)) openCredsModal(doPush);
+        else showToast(e.message, true);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+    document.getElementById('btn-push-confirm').addEventListener('click', doPush);
+
+    // Column Resizers (Left & Right panels)
+    const leftPanel = document.getElementById('left-panel');
+    const rightPanel = document.getElementById('right-panel');
+    const leftResizer = document.getElementById('left-resizer');
+    const rightResizer = document.getElementById('right-resizer');
+
+    leftPanel.style.width = `${Number(localStorage.getItem('rgg_left_w') || 240)}px`;
+    rightPanel.style.width = `${Number(localStorage.getItem('rgg_right_w') || 420)}px`;
+
+    let activeColResize = null;
+    leftResizer.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      activeColResize = 'left';
+      leftResizer.classList.add('active');
+    });
+    rightResizer.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      activeColResize = 'right';
+      rightResizer.classList.add('active');
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (activeColResize === 'left') {
+        const w = Math.max(160, Math.min(480, e.clientX));
+        leftPanel.style.width = `${Math.round(w)}px`;
+      } else if (activeColResize === 'right') {
+        const w = Math.max(260, Math.min(720, window.innerWidth - e.clientX));
+        rightPanel.style.width = `${Math.round(w)}px`;
+      }
+    });
+    window.addEventListener('mouseup', () => {
+      if (activeColResize === 'left') {
+        leftResizer.classList.remove('active');
+        localStorage.setItem('rgg_left_w', String(parseInt(leftPanel.style.width, 10)));
+      } else if (activeColResize === 'right') {
+        rightResizer.classList.remove('active');
+        localStorage.setItem('rgg_right_w', String(parseInt(rightPanel.style.width, 10)));
+      }
+      activeColResize = null;
+    });
+
+    // Terminal Drawer
+    const termDrawer = document.getElementById('terminal-drawer');
+    const termResizer = document.getElementById('term-resizer');
+    const savedTermH = Number(localStorage.getItem('rgg_term_h') || 220);
+    termDrawer.style.height = `${savedTermH}px`;
+
+    let isResizingTerm = false;
+    termResizer.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      isResizingTerm = true;
+      termResizer.classList.add('active');
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (!isResizingTerm) return;
+      const newH = Math.max(110, Math.min(window.innerHeight * 0.75, window.innerHeight - e.clientY));
+      termDrawer.style.height = `${Math.round(newH)}px`;
+    });
+    window.addEventListener('mouseup', () => {
+      if (isResizingTerm) {
+        isResizingTerm = false;
+        termResizer.classList.remove('active');
+        localStorage.setItem('rgg_term_h', String(parseInt(termDrawer.style.height, 10)));
+      }
+    });
+    const btnTheme = document.getElementById('btn-theme');
+
+    let currentTheme = localStorage.getItem('rgg_theme') || 'lingojin';
+    function applyTheme() {
+      if (currentTheme === 'lingojin') {
+        document.documentElement.setAttribute('data-theme', 'lingojin');
+        btnTheme.textContent = 'Theme: LingoJin';
+      } else {
+        document.documentElement.removeAttribute('data-theme');
+        btnTheme.textContent = 'Theme: Dark';
+      }
+    }
+    applyTheme();
+    btnTheme.addEventListener('click', () => {
+      currentTheme = currentTheme === 'lingojin' ? 'dark' : 'lingojin';
+      localStorage.setItem('rgg_theme', currentTheme);
+      applyTheme();
+    });
+    const termOut = document.getElementById('terminal-out');
+    const termInput = document.getElementById('terminal-input');
+    const termHistory = [];
+    let termHistIdx = -1;
+
+    document.getElementById('btn-terminal-toggle').addEventListener('click', () => {
+      const open = termDrawer.classList.toggle('open');
+      if (open) termInput.focus();
+    });
+    document.getElementById('btn-term-close').addEventListener('click', () => termDrawer.classList.remove('open'));
+    document.getElementById('btn-term-clear').addEventListener('click', () => { termOut.innerHTML = ''; });
+
+    function appendTermLine(text, color = '#E2E8F0') {
+      const div = document.createElement('div');
+      div.style.color = color;
+      div.textContent = text;
+      termOut.appendChild(div);
+      termOut.scrollTop = termOut.scrollHeight;
+    }
+
+    termInput.addEventListener('keydown', async (e) => {
+      if (e.key === 'ArrowUp') {
+        if (termHistory.length && termHistIdx < termHistory.length - 1) {
+          termHistIdx++;
+          termInput.value = termHistory[termHistory.length - 1 - termHistIdx];
+        }
+        e.preventDefault();
+        return;
+      }
+      if (e.key === 'ArrowDown') {
+        if (termHistIdx > 0) {
+          termHistIdx--;
+          termInput.value = termHistory[termHistory.length - 1 - termHistIdx];
+        } else {
+          termHistIdx = -1;
+          termInput.value = '';
+        }
+        e.preventDefault();
+        return;
+      }
+      if (e.key !== 'Enter') return;
+      const cmd = termInput.value.trim();
+      if (!cmd) return;
+      termHistory.push(cmd);
+      termHistIdx = -1;
+      termInput.value = '';
+      appendTermLine(`$ ${cmd}`, '#22C55E');
+
+      try {
+        const res = await api('/api/terminal', {
+          method: 'POST',
+          body: JSON.stringify({ repo: currentRepo, command: cmd }),
+        });
+        if (res.stdout) appendTermLine(res.stdout.trimEnd(), '#E2E8F0');
+        if (res.stderr) appendTermLine(res.stderr.trimEnd(), res.exit_code === 0 ? '#94A3B8' : '#FCA5A5');
+        if (res.exit_code !== 0) appendTermLine(`[exit ${res.exit_code}]`, '#EF4444');
+        await loadOverview();
+      } catch (err) {
+        appendTermLine(err.message, '#EF4444');
+      }
+    });
+
+    const splash = document.getElementById('splash-intro');
+    setTimeout(() => {
+      splash.classList.add('reveal');
+    }, 950);
+    setTimeout(() => {
+      splash.classList.add('hide');
+      setTimeout(() => splash.remove(), 500);
+    }, 2450);
+
+    loadRepos();
+  </script>
+</body>
+</html>
